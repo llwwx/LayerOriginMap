@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "ok": false,
+  "summary": {
+    "layers": 2,
+    "effective_leaves": 2,
+    "overrides": 1,
+    "type_conflicts": 1
+  },
+  "details": {
+    "merged": {
+      "flags": [
+        1
+      ],
+      "model": "wrong"
+    },
+    "origins": {
+      "/flags": "base",
+      "/model": "local"
+    },
+    "overrides": [
+      {
+        "path": "/model",
+        "source": "local",
+        "before_type": "dict",
+        "after_type": "str"
+      }
+    ],
+    "conflicts": [
+      "/model"
+    ]
+  }
+}

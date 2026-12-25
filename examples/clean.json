@@ -1,0 +1,27 @@
+{
+  "layers": [
+    {
+      "id": "base",
+      "config": {
+        "model": {
+          "name": "m",
+          "timeout": 5
+        },
+        "flags": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "local",
+      "config": {
+        "model": {
+          "timeout": 10
+        },
+        "flags": [
+          2
+        ]
+      }
+    }
+  ]
+}

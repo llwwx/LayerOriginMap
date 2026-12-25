@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "ok": true,
+  "summary": {
+    "layers": 2,
+    "effective_leaves": 3,
+    "overrides": 2,
+    "type_conflicts": 0
+  },
+  "details": {
+    "merged": {
+      "flags": [
+        2
+      ],
+      "model": {
+        "name": "m",
+        "timeout": 10
+      }
+    },
+    "origins": {
+      "/flags": "local",
+      "/model/name": "base",
+      "/model/timeout": "local"
+    },
+    "overrides": [
+      {
+        "path": "/flags",
+        "source": "local",
+        "before_type": "list",
+        "after_type": "list"
+      },
+      {
+        "path": "/model/timeout",
+        "source": "local",
+        "before_type": "int",
+        "after_type": "int"
+      }
+    ],
+    "conflicts": []
+  }
+}

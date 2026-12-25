@@ -1,37 +1,54 @@
-# LayerOriginMap
+<div align="center">
+
+<img src="assets/banner.svg" alt="LayerOriginMap · Show where each effective configuration leaf came from." width="100%">
 
 **Show where each effective configuration leaf came from.**
 
-![Actual fixture results](assets/demo.svg)
+<img src="assets/badges.svg" alt="Python 3.11+, no dependencies, v0.1.0, Ruff 0.17.8, 0BSD" height="22">
 
-[中文说明](README.zh-CN.md) · [Input examples](examples/) · [Tests](tests/) · [License](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [Actions](https://github.com/llwwx/LayerOriginMap/actions/workflows/ci.yml)
 
-## Interactive local demo
+[Quick start](#quick-start) · [Integration](#integration) · [Input and output](#input-and-output) · [CLI reference](#cli-reference) · [Development](#development)
 
-Open [demo/index.html](demo/index.html) in a browser and analyze redacted JSON locally. The browser uses ASCII path/key ordering, does not distinguish integral float literals from integers, and is intended for preview only. Use the Python CLI for the full contract.
+</div>
 
-![Actual browser demo](assets/browser.png)
+## Why LayerOriginMap?
 
-## Why
+- A local override changes type.
+- An array is replaced wholesale.
+- A null value survives the merge.
 
-Merge explicit JSON objects in precedence order, recursively merge object/object pairs, replace arrays and primitives atomically. Track winning source and all override paths; flag type changes and report final leaf provenance.
+<img src="assets/concept.svg" alt="Compare clean and flagged examples · type_conflicts" width="100%">
 
 ## Quick start
 
-Python 3.11+, no runtime dependencies, GPU, API keys, or network calls.
+Open [demo/index.html](demo/index.html) locally in your browser. Select either fixture or edit the input.
+
+Run the script directly from the checkout with **Python 3.11+**. The runtime uses only the standard library.
 
 ```bash
+python layeroriginmap.py examples/clean.json
 python -m pip install .
-layeroriginmap examples/clean.json
-layeroriginmap examples/flagged.json --json
+layeroriginmap examples/clean.json --json
 ```
 
-Or run without installing: `python layeroriginmap.py examples/clean.json`.
+The next command intentionally exits with code 1. Inspect the report to see why the example needs review.
 
-## Input contract
+```bash
+layeroriginmap examples/flagged.json
+```
 
-layers [{id,config:object}] ordered low to high priority; allow_type_changes bool optional (default false). Objects recursively merged; null is an ordinary value, not delete. See [clean](examples/clean.json) and [flagged](examples/flagged.json).
-The analysis API returns a JSON-serializable report with `schema_version`, `ok`, `summary`, and `details`.
+<img src="assets/demo.svg" alt="LayerOriginMap terminal output for both fixtures, exit codes 0 and 1" width="100%">
+
+## How it works
+
+Merge explicit JSON objects in precedence order, recursively merge object/object pairs, replace arrays and primitives atomically. Track winning source and all override paths; flag type changes and report final leaf provenance.
+
+## Integration
+
+### A single change that triggers review
+
+Modify the passing example in memory. The original file stays intact.
 
 ```python
 import json
@@ -39,46 +56,88 @@ from pathlib import Path
 from layeroriginmap import analyze
 
 path = Path("examples/clean.json")
-result = analyze(json.loads(path.read_text(encoding="utf-8")), path.parent)
-print(result["summary"])
+payload = json.loads(path.read_text(encoding="utf-8"))
+assert analyze(payload, path.parent)["ok"]
+payload["layers"][1]["config"]["model"]["timeout"] = "10"
+report = analyze(payload, path.parent)
+assert not report["ok"]
+print(report["summary"])
 ```
 
-## Real outputs (synthetic inputs)
+Expected summary
 
-### Clean fixture
+```json
+{
+  "layers": 2,
+  "effective_leaves": 3,
+  "overrides": 2,
+  "type_conflicts": 1
+}
+```
+
+### CI check
+
+After installation, use a passing fixture for the job and save the JSON for inspection. Replace the path with your input to enforce the same check.
+
+```bash
+layeroriginmap examples/clean.json --json > report.json
+```
+
+## Input and output
+
+layers [{id,config:object}] ordered low to high priority; allow_type_changes bool optional (default false). Objects recursively merged; null is an ordinary value, not delete.
+
+The table describes [clean.json](examples/clean.json) and [flagged.json](examples/flagged.json). Counts in parentheses give collection sizes. A dash marks an omitted field.
+
+| Input field | clean | flagged |
+| --- | --- | --- |
+| `layers` | array (2) | array (2) |
+
+The report contains `schema_version`, a boolean `ok`, measures in `summary` and supporting evidence in `details`.
+
+| Summary field | clean | flagged |
+| --- | --- | --- |
+| `layers` | `2` | `2` |
+| `effective_leaves` | `3` | `2` |
+| `overrides` | `2` | `1` |
+| `type_conflicts` | `0` | `1` |
+
+[clean.report.json](examples/clean.report.json) · [flagged.report.json](examples/flagged.report.json)
+
+## CLI reference
 
 ```text
-layers: 2
-effective_leaves: 3
-overrides: 2
-type_conflicts: 0
-exit: 0
-```
-### Flagged fixture
-
-```text
-layers: 2
-effective_leaves: 2
-overrides: 1
-type_conflicts: 1
-exit: 1
+layeroriginmap [-h] [--version] [--json] input
 ```
 
+Use `--json` for structured output, `--version` for the installed version and `-h` for help.
 
-Exit codes: **0** means policy passed, **1** means valid input flagged a policy failure, **2** means invalid input.
-Use `--json` for automation; reports are also committed in `examples/`.
+| Exit | Meaning |
+| ---: | --- |
+| 0 | The input passed the configured check. |
+| 1 | A valid input needs review. Inspect `details`. |
+| 2 | Usage or input error. Read stderr before retrying. |
 
-## Limits
+## Scope and limits
 
 Defined merge semantics only, not universal behavior of YAML/Helm/Hydra. Final config includes raw values: use redacted data.
 
 ## Development
 
+The [workflow](.github/workflows/ci.yml) checks Python 3.11 and 3.12 on Linux, Windows and macOS. In a fresh environment, run these commands from the repository root in Bash.
+
 ```bash
-python -m unittest discover -s tests -v
-python -m pip install build
+python -m pip install build "ruff==0.17.8"
+ruff check .
+ruff format --check .
 python -m build
+python -m pip install dist/*.whl
+python -m unittest discover -s tests -v
+python tools/check_release.py
 ```
 
-The workflow tests Linux, Windows, and macOS after installing a built wheel. See [CONTRIBUTING](CONTRIBUTING.md).
-No remote services or physical devices are required. Licensed 0BSD.
+[Tests](tests/) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+[Zero-Clause BSD (0BSD)](LICENSE)

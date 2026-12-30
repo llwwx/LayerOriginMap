@@ -1,16 +1,18 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="LayerOriginMap · Show where each effective configuration leaf came from." width="100%">
+<img src="assets/banner.svg" alt="LayerOriginMap · The local timeout overrides the base value and breaks the origin policy" width="100%">
 
-**Show where each effective configuration leaf came from.**
-
-<img src="assets/badges.svg" alt="Python 3.11+, no dependencies, v0.1.0, Ruff 0.17.8, 0BSD" height="22">
+**Trace each merged configuration leaf to its source layer and catch unexpected overrides even when types match.**
 
 **English** · [简体中文](README.zh-CN.md) · [Actions](https://github.com/llwwx/LayerOriginMap/actions/workflows/ci.yml)
 
 [Quick start](#quick-start) · [Integration](#integration) · [Input and output](#input-and-output) · [CLI reference](#cli-reference) · [Development](#development)
 
 </div>
+
+The timeout is still an integer. Who changed it? [Inspect a leaf](demo/index.html) to see the effective value, source policy and replacements at its path.
+
+[Open the desktop preview](assets/browser.png)
 
 ## One minute · A valid timeout came from the wrong layer
 
@@ -30,13 +32,17 @@ python layeroriginmap.py examples/origin_policy.json --json
 
 Use a nonempty mapping from exact leaf pointers to declared layer IDs. Escape `/` as `~1` and `~` as `~0`. Arrays and empty objects are atomic leaves. A missing leaf and an unexpected origin have distinct reasons. The last writer owns a replaced value even if the value is identical. Allowing type changes never disables source checks.
 
+<img src="assets/demo.svg" alt="origin_policy.json · LayerOriginMap terminal output and exit 1" width="100%">
+
 ## Why LayerOriginMap?
 
 - A local override changes type.
 - An array is replaced wholesale.
 - A null value survives the merge.
 
-<img src="assets/concept.svg" alt="Compare clean and flagged examples · type_conflicts" width="100%">
+<img src="assets/concept.svg" alt="The local timeout overrides the base value and breaks the origin policy" width="100%">
+
+Both `/flags` and `/model/timeout` change. Only the timeout must still come from **base**, so the report records one origin violation and zero type conflicts.
 
 ## Quick start
 
@@ -55,8 +61,6 @@ The next command intentionally exits with code 1. Inspect the report to see why 
 ```bash
 layeroriginmap examples/flagged.json
 ```
-
-<img src="assets/demo.svg" alt="LayerOriginMap terminal output for both fixtures, exit codes 0 and 1" width="100%">
 
 ## How it works
 
@@ -141,6 +145,8 @@ Use `--json` for structured output, `--version` for the installed version and `-
 Redact inputs first because `details.merged` contains raw values. Compare these merge rules with those of your application before applying the results to YAML, Helm or Hydra configurations.
 
 ## Development
+
+<img src="assets/badges.svg" alt="Python 3.11+, no dependencies, v0.1.0, Ruff 0.17.8, 0BSD" height="22">
 
 The [workflow](.github/workflows/ci.yml) checks Python 3.11 and 3.12 on Linux, Windows and macOS. In a fresh environment, run these commands from the repository root in Bash.
 

@@ -1,5 +1,123 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layer Origin Map</title><style>
-:root{font-family:Inter,system-ui,sans-serif;background:#0f1626;color:#eaf1fb;color-scheme:dark}*{box-sizing:border-box}body{margin:0}main{max-width:1200px;margin:auto;padding:32px 24px 50px}.eyebrow{letter-spacing:.22em;text-transform:uppercase;font-size:11px;color:#87a8cb}h1{font-size:clamp(30px,4vw,49px);margin:8px 0;letter-spacing:-.04em}header p{color:#afbed0;max-width:720px}section.layout{display:grid;grid-template-columns:400px 1fr;gap:18px;margin-top:28px}.panel{border:1px solid #34465f;border-radius:16px;padding:20px;background:#1a273b;box-shadow:0 8px 28px #080c173c}h2{margin:0 0 12px;font-size:18px}textarea{width:100%;min-height:345px;border-radius:9px;padding:12px;font:13px/1.5 ui-monospace,monospace;background:#0d1728;color:#e2edf9;border:1px solid #415672;resize:vertical;white-space:pre}button{background:#6ddbc9;color:#0c2230;font-weight:700;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;font-size:14px}button.secondary{background:#2c3d55;color:#ecf5ff}button:focus-visible,textarea:focus-visible{outline:2px solid #bfe9ff;outline-offset:2px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pill{display:inline-block;padding:6px 12px;border-radius:99px;background:#153e39;color:#83ead4;font-size:12px;font-weight:bold}.warn{background:#522d27;color:#ffbb9f}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:17px 0}.card{background:#0f1b2d;border:1px solid #30445d;border-radius:10px;padding:12px;min-width:120px;flex:1}.card small{display:block;color:#9cb0c8;font-size:11px;text-transform:uppercase}.card b{font:clamp(16px,1.55vw,22px) ui-monospace,monospace;display:block;margin:6px 0 0}.chart{background:#0e192b;border-radius:12px;padding:12px}.chart svg{width:100%;height:auto;display:block}.out{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#bccde0}footer{margin-top:20px;color:#9bb0c8;font-size:12px}@media(max-width:850px){section.layout{grid-template-columns:1fr}.panel{padding:16px}}</style><main><header><div class="eyebrow">Open source • offline developer release tooling</div><h1>Layer Origin Map</h1><p>See which layer supplies each effective configuration leaf and identify type changes.</p></header><section class="layout"><div class="panel"><h2>Input JSON</h2><label for="input" class="eyebrow">Edit locally</label><textarea id="input" spellcheck="false"></textarea><div class="actions"><button id="run">Analyze</button><button id="clean" class="secondary">Clean fixture</button><button id="flagged" class="secondary">Flagged fixture</button><button id="download" class="secondary" disabled>Download JSON</button><button id="origin_policy" class="secondary">Origin policy</button></div></div><div class="panel"><h2>Results <span id="status" class="pill" role="status">Ready</span></h2><div class="cards" id="metrics"></div><div id="chart" class="chart"></div><details><summary>Diagnostic JSON</summary><pre class="out" id="output"></pre></details></div></section><footer>Runs entirely in your browser. Synthetic fixtures mirror the Python package. No telemetry, APIs or external packages.</footer></main><script>const fixtures={"clean": {"layers": [{"id": "base", "config": {"model": {"name": "m", "timeout": 5}, "flags": [1]}}, {"id": "local", "config": {"model": {"timeout": 10}, "flags": [2]}}]}, "flagged": {"layers": [{"id": "base", "config": {"model": {"name": "m", "timeout": 5}, "flags": [1]}}, {"id": "local", "config": {"model": "wrong"}}]}};
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LayerOriginMap</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; background:var(--page); color:var(--ink); }
+h1,h2,h3,p,pre { margin:0 }
+main,section,aside,article,div,form,header,footer { min-width:0 }
+h1,h2,h3,code,p,td,th,b,span,summary { overflow-wrap:anywhere }
+button,input,select,textarea { font:inherit; max-width:100%; color:inherit; accent-color:var(--focus) }
+button,summary,select { cursor:pointer }
+button { border:1px solid var(--line); background:none; font-size:.9rem; font-weight:650; padding:.68em 1em; line-height:1.35; border-radius:var(--radius); min-height:40px; }
+button:hover:not(:disabled) { box-shadow:inset 0 0 0 1px currentColor }
+button:disabled { cursor:not-allowed; opacity:.52 }
+button[aria-pressed="true"],#run { color:var(--on); background:var(--focus); border-color:var(--focus) }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px }
+textarea,code,pre,.mono { font-family:Consolas,Menlo,monospace; font-variant-numeric:tabular-nums }
+textarea { display:block; width:100%; resize:vertical; font-size:14px; line-height:1.53; background:var(--editor); color:var(--code); padding:16px; border:1px solid var(--line); border-radius:var(--radius); min-height:132px; height:310px; tab-size:2 }
+details { margin-top:20px; border-top:1px solid var(--line); padding-top:12px }
+summary { font-size:14px; font-weight:600 }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:360px; overflow:auto; font-size:13px; margin-top:12px }
+.presets,.actions,.tools,.row { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.row { justify-content:space-between }
+.actions { margin-top:12px }
+.actions button { flex:1 }
+#status { color:var(--focus); font:700 13px/1.6 Consolas,monospace; letter-spacing:.08em }
+#status[data-state="warn"] { color:var(--warn) }
+#chart { overflow-wrap:anywhere }
+#chart[data-state="empty"] { padding:27px 0; color:var(--warn) }
+#chart svg { width:100%; height:auto; display:block }
+#chart text { font-family:Consolas,"Microsoft YaHei",monospace }
+#metrics { font-variant-numeric:tabular-nums }
+#metrics small { display:block; color:var(--muted); font-size:13px; line-height:1.35 }
+#metrics strong { display:block; font-weight:650; overflow-wrap:anywhere }
+.hint { font-size:13px; color:var(--muted) }
+@media(max-width:580px){textarea{height:210px;font-size:16px}button{min-height:44px}}
+:root { --page:#f7f7ef; --ink:#132e3a; --line:#bfcdc9; --muted:#516662; --focus:#145847; --on:#fff; --warn:#913c12; --editor:#fffef9; --code:#183744; --radius:5px }
+.frame { max-width:1490px; padding:0 4.5vw; margin:auto }
+header { background:var(--ink); color:#fffef9; padding:20px 0; --line:#69808a; --focus:#8cdec8; --on:#132e3a }
+h1 { font:700 clamp(23px,2.6vw,32px) Georgia,serif; letter-spacing:-.04em }
+h1 span { display:inline-block; vertical-align:6px; width:23px; height:13px; margin:0 13px 0 4px; background:#ffb683; transform:skew(-32deg); box-shadow:5px 7px #132e3a,5px 10px #8cdec8 }
+header button { padding:.64em .9em; font-size:14px }
+h2 { font-size:20px; font-weight:650 }
+.summary { padding:25px 0 }
+#metrics { display:flex; flex:1 1 670px; gap:20px; flex-wrap:wrap }
+#metrics>div { flex:1; min-width:90px }
+#metrics strong { font:600 26px/1.4 Consolas,monospace }
+#status { padding:7px 12px; background:#d5eee2; border-radius:5px }
+#status[data-state=warn] { background:#ffe0c4 }
+#download { border-color:currentColor; color:var(--focus) }
+.browser,.inputGrid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:32px }
+.browser { background:#fffef9; border:1px solid var(--line); border-radius:12px; padding:24px }
+.filters { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:15px 0 }
+.filters input[type=search] { width:100%; min-width:0; height:42px; border:1px solid var(--line); padding:8px 12px; border-radius:5px; background:#fff }
+.filters input[type=checkbox] { width:17px; height:17px; vertical-align:-3px; margin-right:6px }
+.filters label { min-width:0 }
+.filters label:first-child { flex:1 1 210px }
+#rows { max-height:396px; overflow:auto; padding:4px }
+.cols { display:grid; align-items:center; grid-template-columns:2.5fr 1.2fr 1.3fr; gap:12px; padding:12px 9px; font-size:14px; text-align:left; width:100%; border:0; border-radius:0; border-bottom:1px solid var(--line) }
+.cols>span { min-width:0 }
+.keys { color:var(--muted); font-size:13px; padding:7px 13px; font-weight:600 }
+.cols code { font-size:14px; white-space:pre-wrap }
+.cols small { font-weight:550; font-size:13px; color:var(--muted); overflow-wrap:anywhere }
+.cols[data-warning=true] small { color:var(--warn) }
+.cols[aria-current=true] { background:#d9f3ea; box-shadow:inset 3px 0 0 var(--focus) }
+.cols[aria-current=true][data-warning=true] { background:#ffead9; box-shadow:inset 3px 0 0 var(--warn) }
+#count { font-size:13px; color:var(--muted); font-weight:500 }
+#inspect { background:#edf3ef; padding:22px; border-radius:8px; min-height:250px }
+#inspect h3 { font:650 19px/1.4 Consolas,monospace; padding:5px 0 15px; white-space:pre-wrap }
+#inspect .row { border-top:1px solid #c6d5cb; padding:8px 0; gap:8px; font-size:14px }
+#inspect .row>span { max-width:100%; font-weight:600; color:var(--muted) }
+#inspect code { max-width:100%; white-space:pre-wrap }
+#inspect .warning { color:var(--warn); margin-top:10px; font-size:14px; font-weight:650 }
+#inspect .history { margin-top:10px; max-height:192px; overflow:auto }
+#more { margin-top:10px }
+.inputGrid { padding:26px 0 40px }
+.inputGrid label,summary { font-size:17px; font-weight:650 }
+textarea { margin-top:10px; height:238px }
+details { margin:0; padding:0; border:none }
+pre { max-height:299px; background:#e8eee9; padding:18px; border-radius:6px }
+#keyHelp { margin-top:8px }
+@media(max-width:980px){.browser,.inputGrid{grid-template-columns:1fr; gap:22px}.summary{gap:13px}#metrics{flex-basis:100%}.browser{padding:18px}}
+@media(max-width:620px){header .presets{order:3;width:100%;margin-top:9px}.presets button{font-size:13px;padding:.54em .63em}#metrics{gap:10px}#metrics>div{flex:0 1 calc(33.33% - 8px);min-width:65px}#metrics small{font-size:12px}.browser{padding:12px;gap:17px}#inspect{padding:16px}.cols{font-size:13px;gap:8px;padding:10px 7px;grid-template-columns:1.9fr 1fr 1fr}.keys{padding-left:11px}.cols code{font-size:13px}#inspect h3{font-size:17px}.filters{gap:8px}.summary{padding:17px 0}h2{font-size:18px}header{padding:16px 0}#rows{max-height:260px}}
+</style>
+</head>
+<body>
+<header>
+<div class="frame row">
+<h1><span aria-hidden="true"></span>LayerOriginMap</h1>
+<nav class="presets" aria-label="Examples">
+<button id="origin_policy"><span data-zh="来源约束">Origin policy</span></button>
+<button id="clean"><span data-zh="通过样例">Clean fixture</span></button>
+<button id="flagged"><span data-zh="复核样例">Flagged fixture</span></button>
+</nav>
+<button id="language" aria-label="Switch language / 切换语言">简体中文</button>
+</div>
+</header>
+<main class="frame">
+<div class="row summary">
+<div id="metrics"></div>
+<div class="tools"><span id="status" role="status" aria-live="polite"></span> <button id="download" disabled><span data-zh="下载 JSON">Download JSON</span></button></div>
+</div>
+<div id="chart"></div>
+<div class="inputGrid">
+<section><label for="input"><span data-zh="输入 JSON">Input JSON</span></label>
+<textarea id="input" autocapitalize="off" spellcheck="false" aria-describedby="keyHelp"></textarea>
+<div class="actions">
+<button id="run"><span data-zh="分析">Analyze</span></button>
+<button id="format"><span data-zh="整理格式">Format JSON</span></button>
+</div>
+<p id="keyHelp" class="hint"><span data-zh="Ctrl 或 ⌘ + Enter 运行。编辑后清空旧报告。">Run with Ctrl or ⌘ + Enter. Edits clear old reports.</span></p></section>
+<section><details><summary><span data-zh="诊断 JSON">Diagnostic JSON</span></summary><pre id="output" tabindex="0"></pre></details></section>
+</div>
+</main>
+
+<script>
+const fixtures={"clean": {"layers": [{"id": "base", "config": {"model": {"name": "m", "timeout": 5}, "flags": [1]}}, {"id": "local", "config": {"model": {"timeout": 10}, "flags": [2]}}]}, "flagged": {"layers": [{"id": "base", "config": {"model": {"name": "m", "timeout": 5}, "flags": [1]}}, {"id": "local", "config": {"model": "wrong"}}]}};
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x),tag=x=>x===null?"NoneType":Array.isArray(x)?"list":obj(x)?"dict":typeof x==="number"?(Number.isInteger(x)?"int":"float"):typeof x==="boolean"?"bool":"str";
 function analyze(d){
  const layers=d.layers,allow=d.allow_type_changes===undefined?false:d.allow_type_changes;if(!Array.isArray(layers)||!layers.length||typeof allow!=="boolean")throw Error("Invalid layers");
@@ -25,34 +143,201 @@ function analyze(d){
  return result;
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function plot(r){const rows=Object.entries(r.details.origins),sources=[...new Set(rows.map(x=>x[1]))],colors=["#70d7c6","#8facff","#f2bb80","#ea94ac","#b6a0f7"];let body='<h3 style="font-size:14px">Effective leaf provenance</h3>';for(const [path,source] of rows.slice(0,30)){const col=colors[sources.indexOf(source)%colors.length];body+='<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid #34465f;padding:10px 3px;overflow-wrap:anywhere;font:13px ui-monospace"><span style="flex:1;color:#e4eefb">'+esc(path)+'</span><span style="color:'+col+'">● '+esc(source)+'</span></div>';}if(r.details.conflicts.length)body+='<p style="color:#ffbb9f">Type conflict: '+esc(r.details.conflicts.join(", "))+'</p>';return body;}
-
-window.analyze=analyze;
-const field=document.getElementById("input"),status=document.getElementById("status"),metrics=document.getElementById("metrics"),chart=document.getElementById("chart"),output=document.getElementById("output");
-const download=document.getElementById("download");
-function invalidate(){
-    download.disabled=true;
-    status.textContent="EDITED · ANALYZE";
-    status.className="pill warn";
-    metrics.replaceChildren();
-    chart.textContent="";
-    output.textContent="";
-}
-field.addEventListener("input", invalidate);
-download.onclick=()=>{
-    if(download.disabled || !output.textContent) return;
-    const url=URL.createObjectURL(new Blob([output.textContent+"\n"],{type:"application/json"}));
-    const link=document.createElement("a");
-    link.href=url;
-    link.download="layeroriginmap.json";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
-function run(){invalidate();try{const r=analyze(JSON.parse(field.value));status.textContent=r.ok?"PASS":"REVIEW";status.className=r.ok?"pill":"pill warn";metrics.replaceChildren();for(const [k,v] of Object.entries(r.summary)){const card=document.createElement("div");card.className="card";const label=document.createElement("small");label.textContent=k.replaceAll("_"," ");const val=document.createElement("b");val.textContent=typeof v==="number"?Number(v.toPrecision(5)):v;if(v===null)val.textContent="—";card.append(label,val);metrics.append(card);}chart.innerHTML=plot(r);output.textContent=JSON.stringify(r,null,2);download.disabled=false;}catch(e){status.className="pill warn";status.textContent="INVALID INPUT";metrics.replaceChildren();chart.textContent=e.message;output.textContent="";}}
-function load(k){field.value=JSON.stringify(fixtures[k],null,2);run();}
 fixtures.origin_policy={"layers": [{"id": "base", "config": {"model": {"name": "m", "timeout": 5}, "flags": [1]}}, {"id": "local", "config": {"model": {"timeout": 10}, "flags": [2]}}], "expected_origins": {"/model/timeout": "base", "/flags": "local"}};
-document.getElementById("origin_policy").onclick=()=>load("origin_policy");
-document.getElementById("run").onclick=run;document.getElementById("clean").onclick=()=>load("clean");document.getElementById("flagged").onclick=()=>load("flagged");load("clean");
-</script></html>
+window.analyze = analyze;
+
+const byId = id => document.getElementById(id);
+const field = byId("input"), state = byId("status"), metrics = byId("metrics");
+const chart = byId("chart"), output = byId("output"), download = byId("download");
+let last = null, model = null, zh = false;
+const tr = (en,cn) => zh ? cn : en;
+const number = value => typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(6)) : value;
+function metric(label, value) {
+  const cell = document.createElement("div");
+  const key = document.createElement("small");
+  const stat = document.createElement("strong");
+  key.textContent = label;
+  stat.textContent = number(value);
+  cell.append(key, stat);
+  metrics.append(cell);
+}
+function invalidate(message, error = "") {
+  last = null;
+  download.disabled = true;
+  state.textContent = message;
+  state.dataset.state = "warn";
+  metrics.replaceChildren();
+  chart.dataset.state = "empty";
+  chart.textContent = error || tr("Run Analyze to refresh the preview.","点击分析以刷新预览。");
+  output.textContent = "";
+}
+function draw() {
+  metrics.replaceChildren();
+  chart.replaceChildren();
+  chart.dataset.state = "ready";
+  render(last, model);
+}
+function run() {
+  try {
+    model = JSON.parse(field.value);
+    last = analyze(model);
+    state.textContent = last.ok ? "PASS" : "REVIEW";
+    state.dataset.state = last.ok ? "ok" : "warn";
+    draw();
+    output.textContent = JSON.stringify(last, null, 2);
+    download.disabled = false;
+  } catch (error) {
+    invalidate("INVALID INPUT", error.message);
+  }
+}
+const presets = Object.keys(fixtures);
+function activate(key) {
+  for (const id of presets) byId(id).setAttribute("aria-pressed", String(id === key));
+}
+function applyInput(input, key = "") {
+  activate(key);
+  field.value = JSON.stringify(input, null, 2);
+  run();
+}
+for (const id of presets) byId(id).onclick = () => applyInput(fixtures[id], id);
+field.oninput = () => { activate(""); invalidate("EDITED · ANALYZE"); };
+field.onkeydown = event => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    run();
+  }
+};
+byId("run").onclick = run;
+byId("format").onclick = () => {
+  try { field.value = JSON.stringify(JSON.parse(field.value), null, 2); }
+  catch (error) { invalidate("INVALID INPUT", error.message); }
+};
+byId("language").onclick = () => {
+  zh = !zh;
+  document.documentElement.lang = tr("en","zh-CN");
+  byId("language").textContent = tr("简体中文","English");
+  for (const element of document.querySelectorAll("[data-zh]")) {
+    if (!element.dataset.en) element.dataset.en = element.textContent;
+    element.textContent = tr(element.dataset.en, element.dataset.zh);
+  }
+  if (last) draw();
+  else if (state.textContent === "EDITED · ANALYZE") invalidate("EDITED · ANALYZE");
+};
+download.onclick = () => {
+  if (!last) return;
+  const url = URL.createObjectURL(new Blob([output.textContent + "\n"], {type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "layeroriginmap.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+output.closest("details").open = matchMedia("(min-width:981px)").matches;
+let activePath = null;
+function readLeaf(merged, path) {
+  let value = merged;
+  for (const part of path.slice(1).split("/")) {
+    const key = part.replaceAll("~1","/").replaceAll("~0","~");
+    if (!obj(value) || !own(value,key)) return undefined;
+    value = value[key];
+  }
+  return value;
+}
+function render(report, data) {
+  const s = report.summary;
+  const {origins, overrides, conflicts, merged, origin_errors: faults = []} = report.details;
+  const rules = data.expected_origins || {};
+  metric(tr("Layers","配置层"),s.layers);
+  metric(tr("Final leaves","生效叶子"),s.effective_leaves);
+  metric(tr("Overrides","覆盖次数"),s.overrides);
+  metric(tr("Type conflicts","类型冲突"),s.type_conflicts);
+  if (own(s,"origin_violations")) metric(tr("Wrong or missing","来源不符或缺失"),s.origin_violations);
+  const errorAt = new Map(faults.map(item => [item.path,item]));
+  const typeAt = new Set(conflicts);
+  const warning = path => typeAt.has(path) || errorAt.has(path);
+  const statusLabel = path => errorAt.has(path)
+    ? (errorAt.get(path).reason === "wrong_origin" ? tr("Wrong origin","来源不符") : tr("Missing leaf","缺少叶子"))
+    : typeAt.has(path) ? tr("Type change","类型改变")
+    : own(rules,path) ? tr("Matches","符合") : tr("No rule","无约束");
+  const paths = Array.from(new Set([...Object.keys(origins),...Object.keys(rules),...typeAt])).sort();
+  activePath = paths.find(warning) ?? paths[0] ?? null;
+  chart.innerHTML = `<div class="browser">
+    <section>
+      <div class="row"><h2>${tr("Inspect paths","路径检查")}</h2><span id="count" role="status"></span></div>
+      <div class="filters">
+        <label><input id="pathSearch" type="search" autocomplete="off" aria-label="${tr("Filter paths or sources","筛选路径或来源")}" placeholder="${tr("Filter paths or sources","筛选路径或来源")}"></label>
+        <label><input type="checkbox" id="issues">${tr("Only issues","仅异常")}</label>
+      </div>
+      <div class="cols keys"><span>${tr("Pointer","路径")}</span><span>${tr("Origin","来源")}</span><span>${tr("Check","检查")}</span></div>
+      <div id="rows"></div>
+      <button id="more" hidden>${tr("Show 50 more","再显示 50 项")}</button>
+    </section>
+    <aside id="inspect" aria-live="polite"></aside>
+  </div>`;
+  const detail = byId("inspect");
+  const rows = byId("rows");
+  function inspect(path) {
+    activePath = path;
+    for (const row of rows.children) row.setAttribute("aria-current",String(row.dataset.path === path));
+    if (path == null) {
+      detail.textContent = tr("No paths match this filter.","无符合筛选条件的路径。");
+      return;
+    }
+    const here = own(origins,path), value = here ? readLeaf(merged,path) : undefined;
+    const fact = (label,value) => `<div class="row"><span>${label}</span><code>${esc(value)}</code></div>`;
+    detail.innerHTML = `<p class="hint">${tr("JSON Pointer","JSON 指针")}</p><h3>${esc(path)}</h3>` +
+      fact(tr("Effective value","生效值"),here ? JSON.stringify(value) : tr("No leaf","无此叶子")) +
+      fact(tr("Written by","生效来源"),here ? origins[path] : "—") +
+      fact(tr("Expected origin","预期来源"),own(rules,path) ? rules[path] : "—");
+    if (errorAt.has(path)) detail.innerHTML += `<p class="warning">${statusLabel(path)}</p>`;
+    if (typeAt.has(path)) detail.innerHTML += `<p class="warning">${data.allow_type_changes
+      ? tr("Type changes allowed.","允许类型变化。")
+      : tr("Type changes blocked.","不允许类型变化。")}</p>`;
+    const history = overrides.filter(item => path === item.path || path.startsWith(item.path + "/"));
+    if (history.length) {
+      const list = document.createElement("div");
+      list.className = "history";
+      list.innerHTML = `<p class="hint">${tr("Replacements on this path or its parents","本路径或父级的覆盖记录")}</p>` +
+        history.map(item => fact(esc(item.path) + " · " + esc(item.source),item.before_type + " → " + item.after_type)).join("");
+      detail.append(list);
+    }
+  }
+  let limit = 50;
+  function refresh() {
+    const term = byId("pathSearch").value.trim().toLowerCase();
+    const showIssues = byId("issues").checked;
+    const visible = paths.filter(path => (!showIssues || warning(path)) &&
+      [path,origins[path],rules[path]].some(text => typeof text === "string" && text.toLowerCase().includes(term)));
+    const shown = visible.slice(0,limit);
+    if (!shown.includes(activePath) && visible.includes(activePath)) shown.push(activePath);
+    rows.replaceChildren();
+    for (const path of shown) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "cols";
+      row.dataset.path = path;
+      row.dataset.warning = warning(path);
+      row.innerHTML = `<code>${esc(path)}</code><span>${esc(origins[path] ?? "—")}</span><small>${statusLabel(path)}</small>`;
+      row.onclick = () => inspect(path);
+      rows.append(row);
+    }
+    byId("more").hidden = shown.length >= visible.length;
+    byId("count").textContent = shown.length + " / " + visible.length;
+    inspect(shown.includes(activePath) ? activePath : shown[0] ?? null);
+  }
+  byId("more").onclick = () => { limit += 50; refresh(); };
+  byId("issues").onchange = byId("pathSearch").oninput = () => {
+    limit = 50;
+    refresh();
+    rows.scrollTop = 0;
+  };
+  refresh();
+}
+
+applyInput(fixtures.origin_policy, "origin_policy");
+</script>
+</body>
+</html>

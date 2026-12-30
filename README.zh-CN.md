@@ -1,16 +1,18 @@
 <div align="center">
 
-<img src="assets/banner.zh-CN.svg" alt="LayerOriginMap · 分层 JSON 配置合并、覆盖来源与类型冲突" width="100%">
+<img src="assets/banner.zh-CN.svg" alt="LayerOriginMap · 本地超时配置覆盖基础值，违反来源约束" width="100%">
 
-**分层 JSON 配置合并、覆盖来源与类型冲突**
-
-<img src="assets/badges.zh-CN.svg" alt="Python 3.11+，零运行依赖，版本 0.1.0，Ruff 0.17.8，0BSD" height="22">
+**追溯合并配置各叶子值的来源层，识别类型不变但来源错误的覆盖。**
 
 [English](README.md) · **简体中文** · [持续集成](https://github.com/llwwx/LayerOriginMap/actions/workflows/ci.yml)
 
 [快速开始](#快速开始) · [集成示例](#集成示例) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [开发验证](#开发验证)
 
 </div>
+
+超时值仍是整数，它由哪一层修改？[选择一条路径](demo/index.html)，查看生效值、来源约束以及该路径上的覆盖记录。
+
+[查看英文桌面截图](assets/browser.png)
 
 ## 一分钟上手 · 超时值类型正确，来源却不对
 
@@ -30,13 +32,17 @@ python layeroriginmap.py examples/origin_policy.json --json
 
 提供非空映射，键为准确的叶子指针，值为声明过的层 ID。字段名中的 `/` 写成 `~1`，`~` 写成 `~0`。数组和空对象均按单个叶子处理。叶子缺失和来源错误会分开报告。即使值相同，替换后也归最后写入者。允许类型变化不会关闭来源检查。
 
+<img src="assets/demo.zh-CN.svg" alt="origin_policy.json 的终端结果及退出码 1" width="100%">
+
 ## 为什么用 LayerOriginMap
 
 - 本地覆盖改变类型。
 - 数组被整体替换。
 - 空值在合并后仍然存在。
 
-<img src="assets/concept.zh-CN.svg" alt="通过与复核样例的字段对照 · type_conflicts" width="100%">
+<img src="assets/concept.zh-CN.svg" alt="本地超时配置覆盖基础值，违反来源约束" width="100%">
+
+`/flags` 与 `/model/timeout` 都发生覆盖。只有超时配置必须仍来自 **base**，因此报告包含一处来源违规、零处类型冲突。
 
 ## 快速开始
 
@@ -55,8 +61,6 @@ layeroriginmap examples/clean.json --json
 ```bash
 layeroriginmap examples/flagged.json
 ```
-
-<img src="assets/demo.zh-CN.svg" alt="LayerOriginMap 两组示例的终端输出及退出码 0 和 1" width="100%">
 
 ## 工作原理
 
@@ -141,6 +145,8 @@ layeroriginmap [-h] [--version] [--json] input
 `details.merged` 包含原始值，请先将输入脱敏。若用于 YAML、Helm 或 Hydra 配置，请先核对实际应用的合并规则是否一致。
 
 ## 开发验证
+
+<img src="assets/badges.zh-CN.svg" alt="Python 3.11+，零运行依赖，版本 0.1.0，Ruff 0.17.8，0BSD" height="22">
 
 仓库的[工作流](.github/workflows/ci.yml)覆盖 Linux、Windows、macOS 和 Python 3.11、3.12。可在干净的环境中从仓库根目录用 Bash 复核。
 

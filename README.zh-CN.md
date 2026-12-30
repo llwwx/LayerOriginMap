@@ -12,6 +12,24 @@
 
 </div>
 
+## 一分钟上手 · 超时值类型正确，来源却不对
+
+本地层将超时从 5 改为 10。数值类型不变，但 `"expected_origins":{"/model/timeout":"base"}` 要求该字段最终来自基础层。打开[演示](demo/index.html) 点击 **Origin policy** 即可查看。
+
+在仓库根目录使用 Python 3.11+，无需安装。
+
+```bash
+python layeroriginmap.py examples/origin_policy.json --json
+```
+
+[完整输入](examples/origin_policy.json) · [完整报告](examples/origin_policy.report.json) · 退出码 `1` · `details.origin_errors`
+
+```json
+[{"path": "/model/timeout", "expected": "base", "actual": "local", "reason": "wrong_origin"}]
+```
+
+提供非空映射，键为准确的叶子指针，值为声明过的层 ID。字段名中的 `/` 写成 `~1`，`~` 写成 `~0`。数组和空对象均按单个叶子处理。叶子缺失和来源错误会分开报告。即使值相同，替换后也归最后写入者。允许类型变化不会关闭来源检查。
+
 ## 为什么用 LayerOriginMap
 
 - 本地覆盖改变类型。

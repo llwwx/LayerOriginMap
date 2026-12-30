@@ -12,6 +12,24 @@
 
 </div>
 
+## One minute · A valid timeout came from the wrong layer
+
+Local config changes the timeout from 5 to 10. The type still matches, but `"expected_origins":{"/model/timeout":"base"}` requires the base layer to own it. Try **Origin policy** in the [demo](demo/index.html).
+
+Run from the checkout with Python 3.11+. No install needed.
+
+```bash
+python layeroriginmap.py examples/origin_policy.json --json
+```
+
+[Input](examples/origin_policy.json) · [Full report](examples/origin_policy.report.json) · Exit `1` · `details.origin_errors`
+
+```json
+[{"path": "/model/timeout", "expected": "base", "actual": "local", "reason": "wrong_origin"}]
+```
+
+Use a nonempty mapping from exact leaf pointers to declared layer IDs. Escape `/` as `~1` and `~` as `~0`. Arrays and empty objects are atomic leaves. A missing leaf and an unexpected origin have distinct reasons. The last writer owns a replaced value even if the value is identical. Allowing type changes never disables source checks.
+
 ## Why LayerOriginMap?
 
 - A local override changes type.

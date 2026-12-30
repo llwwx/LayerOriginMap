@@ -35,6 +35,21 @@ with sync_playwright() as p:
             page.evaluate("(x)=>window.analyze(x)", data),
             json.loads((root / "examples" / (case + ".report.json")).read_text(encoding="utf8")),
         )
+    page.locator("#origin_policy").click()
+    expected = json.loads(
+        (root / "examples" / "origin_policy.report.json").read_text(encoding="utf8")
+    )
+    source = json.loads((root / "examples" / "origin_policy.json").read_text(encoding="utf8"))
+    assert json.loads(page.locator("#input").input_value()) == source
+    assert same(json.loads(page.locator("#output").text_content()), expected)
+    assert page.locator("#status").inner_text() == ("PASS" if expected["ok"] else "REVIEW")
+    with page.expect_download() as saved:
+        page.locator("#download").click()
+    assert same(json.loads(saved.value.path().read_text(encoding="utf8")), expected)
+    page.locator("#input").fill("{}")
+    assert page.locator("#download").is_disabled()
+    assert not page.locator("#output").text_content()
+    page.locator("#origin_policy").click()
     page.set_viewport_size({"width": 400, "height": 860})
     assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
     page.locator("#input").fill("{")

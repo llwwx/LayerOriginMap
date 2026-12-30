@@ -1,4 +1,4 @@
-"""Local-first project analysis and CLI."""
+"""Show where each effective configuration leaf came from."""
 
 from __future__ import annotations
 
@@ -51,6 +51,30 @@ PROJECT = "LayerOriginMap"
 TAGLINE = "Show where each effective configuration leaf came from."
 
 
+def _origin_errors(expected, origins, layers):
+    """Check source identity independently of allowed configuration value types."""
+    import re
+
+    if not isinstance(expected, dict) or not expected:
+        raise ValueError("expected_origins must be a nonempty object")
+    for path, layer in sorted(expected.items()):
+        if (
+            not isinstance(path, str)
+            or not path.startswith("/")
+            or re.search(r"~(?![01])", path)
+            or not isinstance(layer, str)
+            or layer not in layers
+        ):
+            raise ValueError("origin rules require a JSON Pointer and a declared layer")
+        if origins.get(path) != layer:
+            yield {
+                "path": path,
+                "expected": layer,
+                "actual": origins.get(path),
+                "reason": "wrong_origin" if path in origins else "missing_leaf",
+            }
+
+
 def analyze(data, base_dir):
     merged = {}
     origins = {}
@@ -67,10 +91,12 @@ def analyze(data, base_dir):
     def tag(v):
         return type(v).__name__
 
-    def mark(v, p, source):
+    def mark(v, p, source, depth):
+        if depth > 60:
+            raise ValueError("nesting limit")
         if isinstance(v, dict) and v:
             for k, x in sorted(v.items()):
-                mark(x, ptr(p, k), source)
+                mark(x, ptr(p, k), source, depth + 1)
         else:
             origins[p] = source
 
@@ -95,7 +121,7 @@ def analyze(data, base_dir):
                     if x == p or x.startswith(p + "/"):
                         del origins[x]
             dst[k] = json.loads(json.dumps(v, allow_nan=False))
-            mark(v, p, source)
+            mark(v, p, source, depth + 1)
 
     for r in rows(data, "layers"):
         k = r["id"]
@@ -106,7 +132,7 @@ def analyze(data, base_dir):
         merge(merged, config, "", k, 0)
     if not seen:
         raise ValueError("need layers")
-    return report(
+    result = report(
         allow or not conflicts,
         {
             "layers": len(seen),
@@ -121,6 +147,13 @@ def analyze(data, base_dir):
             "conflicts": conflicts,
         },
     )
+
+    if "expected_origins" in data:
+        errors = list(_origin_errors(data["expected_origins"], origins, seen))
+        result["details"]["origin_errors"] = errors
+        result["summary"]["origin_violations"] = len(errors)
+        result["ok"] = result["ok"] and not errors
+    return result
 
 
 def main(argv=None):
@@ -139,7 +172,7 @@ def main(argv=None):
             raise ValueError("input must be JSON object")
         result = analyze(data, ns.input.parent)
         rendered = json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2)
-    except (ValueError, KeyError, TypeError, OverflowError, OSError) as exc:
+    except (ValueError, KeyError, TypeError, OverflowError, OSError, RecursionError) as exc:
         print(f"input error: {exc}", file=sys.stderr)
         return 2
     if ns.json:

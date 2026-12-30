@@ -60,7 +60,7 @@ layeroriginmap examples/flagged.json
 
 ## How it works
 
-Merge explicit JSON objects in precedence order, recursively merge object/object pairs, replace arrays and primitives atomically. Track winning source and all override paths; flag type changes and report final leaf provenance.
+Read layers from lowest to highest priority. Merge two objects recursively. Otherwise the higher layer replaces the entire value, including an array or `null`. A `null` value keeps the key present. The report records override paths and the source of each final leaf.
 
 ## Integration
 
@@ -103,7 +103,7 @@ layeroriginmap examples/clean.json --json > report.json
 
 ## Input and output
 
-layers [{id,config:object}] ordered low to high priority; allow_type_changes bool optional (default false). Objects recursively merged; null is an ordinary value, not delete.
+Provide a nonempty `layers` list. Each entry pairs a unique nonempty string `id` with a `config` object. Object paths can extend up to 60 levels below the root. Type changes such as `1` to `1.0` fail by default. Setting `allow_type_changes` to `true` keeps them in the report without failing that check.
 
 The table describes [clean.json](examples/clean.json) and [flagged.json](examples/flagged.json). Counts in parentheses give collection sizes. A dash marks an omitted field.
 
@@ -138,7 +138,7 @@ Use `--json` for structured output, `--version` for the installed version and `-
 
 ## Scope and limits
 
-Defined merge semantics only, not universal behavior of YAML/Helm/Hydra. Final config includes raw values: use redacted data.
+Redact inputs first because `details.merged` contains raw values. Compare these merge rules with those of your application before applying the results to YAML, Helm or Hydra configurations.
 
 ## Development
 

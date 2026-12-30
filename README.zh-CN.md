@@ -60,7 +60,7 @@ layeroriginmap examples/flagged.json
 
 ## 工作原理
 
-layers 按优先级从低到高排列，各层含 id 与 config。递归合并对象并追踪每个叶子来源。allow_type_changes 默认关闭。
+从低优先级到高优先级依次读取各层。两侧都是对象时递归合并，其他情况由高优先级层整值替换，包括数组和 `null`。写入 `null` 后键仍存在。报告列出覆盖路径和最终各叶值的来源。
 
 ## 集成示例
 
@@ -103,7 +103,7 @@ layeroriginmap examples/clean.json --json > report.json
 
 ## 输入与输出
 
-输入为 UTF-8 JSON 对象。各字段的约束见上方工作原理。
+非空列表 `layers` 中每项用唯一非空字符串 `id` 对应一个 `config` 对象。从根节点向下，对象路径最多 60 层。`1` 变为 `1.0` 等类型变化默认导致失败。将 `allow_type_changes` 设为 `true` 后，仍会记录这些变化，但此项检查不再因此失败。
 
 下表列出 [clean.json](examples/clean.json) 和 [flagged.json](examples/flagged.json) 的字段。括号内为集合大小，横线表示该样例未提供此字段。
 
@@ -138,7 +138,7 @@ layeroriginmap [-h] [--version] [--json] input
 
 ## 适用范围与限制
 
-null 是普通值，不能用它删除键。
+`details.merged` 包含原始值，请先将输入脱敏。若用于 YAML、Helm 或 Hydra 配置，请先核对实际应用的合并规则是否一致。
 
 ## 开发验证
 
